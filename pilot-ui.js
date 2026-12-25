@@ -58,10 +58,11 @@
  $("restore").onclick=()=>{str("backup-error","");try{const next=E.clean(JSON.parse($("backup").value));if(dirty&&!confirm("De huidige werksessie vervangen door dit werkbestand?"))return;state=next;isExample=false;dirty=true;activeLead=null;activeHome=null;render();str("backup-status","Werkbestand hersteld.");msg("Werkbestand hersteld. Er is niets naar een server gestuurd.");}catch(e){err("backup-error",e instanceof SyntaxError?Error("Dit is geen geldig ImmoAI-werkbestand."):e);}};
  window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
  window.ImmoPilotBridge=Object.freeze({
+  lock:value=>{for(const el of document.querySelectorAll(".navwrap,.session,.top,#page-leads,#page-homes,#page-visits,#page-report > .columns"))el.inert=value;},
   canReplace:()=>!dirty||confirm("Je hebt niet-opgeslagen wijzigingen. De huidige sessie vervangen?"),
   snapshot:()=>E.clean(state),
   replace:payload=>{state=E.clean(payload||empty());isExample=false;dirty=false;activeLead=null;activeHome=null;$("backup").value="";$("draft-text").value="";$("search").value="";$("filter").value="open";render();},
   markSaved:payload=>{if(JSON.stringify(E.clean(state))===JSON.stringify(payload))dirty=false;}
  });
- activeLead=state.leads[0]?.id||null;render();navigate("leads",false);
+ activeLead=state.leads[0]?.id||null;render();navigate(window.location?.hash==="#cloud"?"report":"leads",false);
 })();
