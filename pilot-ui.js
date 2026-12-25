@@ -76,7 +76,7 @@
  $("import-clear").onclick=()=>{$("import-text").value="";str("import-error","");str("import-status","");};
  window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
  window.ImmoPilotBridge=Object.freeze({
-  lock:value=>{for(const el of document.querySelectorAll(".navwrap,.session,.top,#page-leads,#page-homes,#page-visits,#page-report > .columns"))el.inert=value;},
+  lock:value=>{for(const el of document.querySelectorAll(".navwrap,.session,.top,#page-leads,#page-homes,#page-visits,#page-report > .columns,#page-report > section:not(#cloud-panel)"))el.inert=value;},
   canReplace:()=>!dirty||confirm("Je hebt niet-opgeslagen wijzigingen. De huidige sessie vervangen?"),
   snapshot:()=>E.clean(state),
   replace:payload=>{state=E.clean(payload||empty());isExample=false;dirty=false;activeLead=null;activeHome=null;$("backup").value="";$("import-text").value="";str("import-error","");str("import-status","");$("draft-text").value="";$("search").value="";$("filter").value="open";render();},
