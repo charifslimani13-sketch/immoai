@@ -36,7 +36,7 @@
  function render(){if(!getLead())activeLead=null;if(!getHome())activeHome=null;renderStats();renderLeads();fillLead();renderHomes();fillHome();renderVisits();renderReport();}
  const titles={leads:["Aanvragen beheren","Een heldere prioriteitenlijst voor vandaag."],homes:["Panden beheren","Bouw een anoniem aanbod voor matching."],visits:["Bezoeken voorbereiden","Plan voorstellen zonder dubbele tijdstippen."],report:["Overzicht & opslag","Bekijk resultaten en neem je werkbestand mee."]};
  function navigate(name,focus=true){if(!Object.hasOwn(titles,name))return;page=name;for(const p of Object.keys(titles))$("page-"+p).hidden=p!==page;for(const b of document.querySelectorAll("[data-page]")){if(b.dataset.page===page)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}str("page-title",titles[page][0]);str("page-sub",titles[page][1]);if(focus)$("page-title").focus();}
- function switchSession(asExample){if(dirty&&!confirm("De huidige werksessie vervangen? Kopieer eerst je werkbestand als je het wilt bewaren."))return;state=E.clean(asExample?example:empty());isExample=asExample;dirty=false;activeLead=null;activeHome=null;$("filter").value="open";$("search").value="";$("backup").value="";str("backup-status","");str("backup-error","");render();navigate("leads");msg(asExample?"Voorbeeldsessie geladen.":"Lege werksessie gestart.");}
+ function switchSession(asExample){if(dirty&&!confirm("De huidige werksessie vervangen? Kopieer eerst je werkbestand als je het wilt bewaren."))return;state=E.clean(asExample?example:empty());isExample=asExample;dirty=false;activeLead=null;activeHome=null;$("filter").value="open";$("search").value="";$("backup").value="";$("import-text").value="";str("import-error","");str("import-status","");str("backup-status","");str("backup-error","");render();navigate("leads");msg(asExample?"Voorbeeldsessie geladen.":"Lege werksessie gestart.");}
  function upsert(rows,value){const idx=rows.findIndex(r=>r.id===value.id);return idx<0?[...rows,value]:rows.map(r=>r.id===value.id?value:r);}
  async function copy(value,status,field){if(!value){str(status,"Er is geen tekst om te kopiëren.");return;}try{await navigator.clipboard.writeText(value);str(status,"Gekopieerd.");}catch(e){if(field){field.focus();field.select();str(status,"Gebruik Ctrl+C of de kopieerfunctie van je apparaat.");}else str(status,"Kopiëren is geblokkeerd door je browser.");}}
  opts($("l-status"),pairs(E.STATUS),"nieuw");opts($("l-mode"),pairs(E.MODES),"koop");opts($("l-type"),pairs(E.TYPES),"alle");opts($("p-mode"),pairs(E.MODES),"koop");opts($("p-type"),pairs(E.TYPES).filter(([k])=>k!=="alle"),"huis");
@@ -56,12 +56,30 @@
  $("export").onclick=()=>{const value=JSON.stringify(state,null,2);$("backup").value=value;str("backup-error","");copy(value,"backup-status",$("backup"));};
  $("report-copy").onclick=()=>{copy(reportLines().join("\n"),"backup-status");};
  $("restore").onclick=()=>{str("backup-error","");try{const next=E.clean(JSON.parse($("backup").value));if(dirty&&!confirm("De huidige werksessie vervangen door dit werkbestand?"))return;state=next;isExample=false;dirty=true;activeLead=null;activeHome=null;render();str("backup-status","Werkbestand hersteld.");msg("Werkbestand hersteld. Er is niets naar een server gestuurd.");}catch(e){err("backup-error",e instanceof SyntaxError?Error("Dit is geen geldig ImmoAI-werkbestand."):e);}};
+ function importLeads(raw,existing,E){
+ if(typeof raw!=="string"||raw.length>200000)throw Error("Gebruik maximaal 200.000 tekens.");
+ const lines=raw.replace(/^\uFEFF/,"").trim().split(/\r?\n/).filter(x=>x.trim());
+ if(lines.length<2||lines.length>1001)throw Error("Gebruik een kopregel en 1 tot 1000 aanvragen.");
+ const sep=lines[0].includes("\t")?"\t":lines[0].includes(";")?";":",";
+ const head="id|status|dagen|transactie|type|budget|slaapkamers";
+ if(lines[0].split(sep).map(x=>x.trim().toLowerCase()).join("|")!==head)throw Error("Onjuiste kolommen. Kopieer de voorbeeldkopregel.");
+ const used=new Set(existing.map(l=>l.id)),rows=[];
+ for(let i=1;i<lines.length;i++){const a=lines[i].split(sep).map(x=>x.trim());const [id,status,days,mode,type,budget,beds]=a;
+ if(a.length!==7||![days,budget,beds].every(x=>/^\d{1,9}$/.test(x||"")))throw Error("Regel "+(i+1)+": gebruik precies zeven kolommen en hele getallen.");
+ const key=id.toUpperCase();if(used.has(key))throw Error("Regel "+(i+1)+": dubbele code "+key+". Er is niets geïmporteerd.");
+ try{rows.push(E.lead({id:key,status:status.toLowerCase(),days:Number(days),mode:mode.toLowerCase(),type:type.toLowerCase(),budget:Number(budget),beds:Number(beds)}));}catch{throw Error("Regel "+(i+1)+": ongeldige code of zoekcriteria. Er is niets geïmporteerd.");}used.add(key);}
+ if(existing.length+rows.length>1000)throw Error("Maximaal 1000 aanvragen per werkbestand.");
+ return rows;
+}
+ $("import-example").onclick=()=>{$("import-text").value="id;status;dagen;transactie;type;budget;slaapkamers\nL901;nieuw;3;koop;huis;350000;3\nL902;opvolgen;6;huur;appartement;900;2";str("import-error","");str("import-status","Voorbeeld geladen. Pas de codes aan als ze al bestaan.");};
+ $("import-leads").onclick=()=>{str("import-error","");str("import-status","");try{const rows=importLeads($("import-text").value,state.leads,E);setState({...state,leads:[...state.leads,...rows]},rows.length+" aanvragen geïmporteerd.");$("import-text").value="";str("import-status",rows.length+" aanvragen toegevoegd. Bestaande gegevens zijn behouden.");}catch(e){err("import-error",e);}};
+ $("import-clear").onclick=()=>{$("import-text").value="";str("import-error","");str("import-status","");};
  window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
  window.ImmoPilotBridge=Object.freeze({
   lock:value=>{for(const el of document.querySelectorAll(".navwrap,.session,.top,#page-leads,#page-homes,#page-visits,#page-report > .columns"))el.inert=value;},
   canReplace:()=>!dirty||confirm("Je hebt niet-opgeslagen wijzigingen. De huidige sessie vervangen?"),
   snapshot:()=>E.clean(state),
-  replace:payload=>{state=E.clean(payload||empty());isExample=false;dirty=false;activeLead=null;activeHome=null;$("backup").value="";$("draft-text").value="";$("search").value="";$("filter").value="open";render();},
+  replace:payload=>{state=E.clean(payload||empty());isExample=false;dirty=false;activeLead=null;activeHome=null;$("backup").value="";$("import-text").value="";str("import-error","");str("import-status","");$("draft-text").value="";$("search").value="";$("filter").value="open";render();},
   markSaved:payload=>{if(JSON.stringify(E.clean(state))===JSON.stringify(payload))dirty=false;}
  });
  activeLead=state.leads[0]?.id||null;render();navigate(window.location?.hash==="#cloud"?"report":"leads",false);
