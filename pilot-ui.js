@@ -57,5 +57,11 @@
  $("report-copy").onclick=()=>{copy(reportLines().join("\n"),"backup-status");};
  $("restore").onclick=()=>{str("backup-error","");try{const next=E.clean(JSON.parse($("backup").value));if(dirty&&!confirm("De huidige werksessie vervangen door dit werkbestand?"))return;state=next;isExample=false;dirty=true;activeLead=null;activeHome=null;render();str("backup-status","Werkbestand hersteld.");msg("Werkbestand hersteld. Er is niets naar een server gestuurd.");}catch(e){err("backup-error",e instanceof SyntaxError?Error("Dit is geen geldig ImmoAI-werkbestand."):e);}};
  window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
+ window.ImmoPilotBridge=Object.freeze({
+  canReplace:()=>!dirty||confirm("Je hebt niet-opgeslagen wijzigingen. De huidige sessie vervangen?"),
+  snapshot:()=>E.clean(state),
+  replace:payload=>{state=E.clean(payload||empty());isExample=false;dirty=false;activeLead=null;activeHome=null;$("backup").value="";$("draft-text").value="";$("search").value="";$("filter").value="open";render();},
+  markSaved:payload=>{if(JSON.stringify(E.clean(state))===JSON.stringify(payload))dirty=false;}
+ });
  activeLead=state.leads[0]?.id||null;render();navigate("leads",false);
 })();
